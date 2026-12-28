@@ -5,7 +5,6 @@ App de alimentación y entreno. No tiene IA propia ni servidor: los datos de cad
 - `calc.js`: cálculos del plan (calorías, macros, rutina).
 - `foods.js`: tabla de alimentos y lector de frases. Para añadir un alimento, copia una línea y cambia los valores por 100 g.
 - `suggest.js`: menús e ideas. `guide.js`: cómo se hace cada ejercicio y cómo medirse.
-- `scan.js` y `ocr/`: lectura de la hoja del InBody en el propio dispositivo (Tesseract.js, licencia Apache 2.0).
 - `local.js`: guardado en el dispositivo y copia de seguridad.
 - `app.js`: pantallas. `style.css`: aspecto. `sw.js`: uso sin conexión.
 

@@ -1,6 +1,21 @@
 // Explicaciones: cómo se hace cada ejercicio y cómo medirse con una cinta.
 window.Guide=(()=>{
 const HOW=[
+[/escal[óo]n/i,'Junto a una pared o barandilla. Sube con todo el pie apoyado, sin impulso, y baja despacio.'],
+[/isométric|apretar el muslo/i,'Tumbado o sentado, pierna estirada. Aprieta el muslo cinco segundos llevando la rodilla hacia el suelo y suelta. Sin dolor.'],
+[/aductor$/i,'De lado, con el pie de arriba sobre un banco o silla y la rodilla de ese lado apoyada si te cuesta. Sube la cadera y aguanta.'],
+[/bal[óo]n entre/i,'Boca arriba, rodillas dobladas. Aprieta un balón o cojín entre las rodillas cinco segundos y suelta.'],
+[/zancada lateral/i,'Paso amplio a un lado, lleva la cadera atrás y dobla solo esa rodilla. El otro pie, entero en el suelo.'],
+[/n[óo]rdico/i,'De rodillas, con los talones sujetos. Déjate caer hacia delante lo más lento que puedas y frena con las manos.'],
+[/om[óo]platos boca abajo/i,'Boca abajo, brazos a los lados. Junta los omóplatos y despega un poco el pecho, mirando al suelo.'],
+[/polea a la cara|separar una banda/i,'Codos altos. Tira separando las manos y junta los omóplatos. Peso ligero.'],
+[/resistir el giro/i,'De lado a la polea o banda, manos en el pecho. Estira los brazos al frente sin dejar que te gire el tronco.'],
+[/plancha lateral/i,'De lado, antebrazo bajo el hombro. Sube la cadera hasta quedar recto. Más fácil con las rodillas apoyadas.'],
+[/salto/i,'Pocas repeticiones y al máximo. Cae suave, con las rodillas dobladas y hacia fuera, y descansa del todo entre series.'],
+[/equilibrio/i,'De pie sobre una pierna, cerca de una pared. Cuando sea fácil, gira la cabeza o hazlo sobre un cojín.'],
+[/paseo cargando/i,'Un peso en cada mano, espalda recta y pasos cortos. Cuenta cada paso como una repetición y ve despacio.'],
+[/cabeza contra/i,'Mano en la frente, luego en cada lado. Empuja suave cinco segundos sin que la cabeza se mueva.'],
+[/fondos apoyado en una silla/i,'Manos en el borde de una silla firme. Baja poco, codos hacia atrás, y sube. Si molesta el hombro, déjalo.'],
 [/prensa/i,'Pies a la anchura de los hombros. Baja hasta donde puedas sin despegar la espalda baja del respaldo y empuja con todo el pie.'],
 [/silla/i,'Siéntate despacio, roza la silla y levántate sin impulso. Si es fácil, cruza los brazos.'],
 [/sentadilla/i,'Pies algo más abiertos que las caderas. Baja como si te sentaras, con el pecho alto y los talones en el suelo.'],
