@@ -26,7 +26,7 @@ window.Store={
   use:async n=>n==='db'?{collection}:n==='user'?{id:async()=>'yo'}:null,
   hot:{snapshot:f=>{state=f},ready:f=>{let d;try{d=JSON.parse(localStorage.getItem(DRAFT)||'null')}catch{}f(d||undefined)}}
 };
-const parse=t=>{try{const x=JSON.parse(t);return x?.app===KEY&&x.docs&&typeof x.docs==='object'&&!Array.isArray(x.docs)&&Object.entries(x.docs).every(([k,v])=>/^data\/users\/yo\/[\w-]+(\/(meals|measures|train)\/[\w-]+)?$/.test(k)&&v&&typeof v==='object')?x.docs:null}catch{return null}};
+const parse=t=>{try{const x=JSON.parse(t);return x?.app===KEY&&x.docs&&typeof x.docs==='object'&&!Array.isArray(x.docs)&&Object.entries(x.docs).every(([k,v])=>/^data\/users\/yo\/[\w-]+(\/(meals|measures|train|checks)\/[\w-]+)?$/.test(k)&&v&&typeof v==='object')?x.docs:null}catch{return null}};
 window.LocalData={dump:()=>JSON.stringify({app:KEY,v:1,docs:read()}),valid:t=>!!parse(t),load(t){const d=parse(t);if(!d)return false;try{save(d);localStorage.removeItem(DRAFT);return true}catch{return false}}};
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});

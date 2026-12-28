@@ -30,7 +30,7 @@ function safe(a){
 const count=a=>({compite:.8,elite:.9}[a.ath]||.7);
 const OLD={2:[1,4],3:[1,3,5],4:[1,2,4,5],5:[1,2,3,5,6],6:[1,2,3,4,5,6]};
 // Los perfiles creados con el primer cuestionario solo tenían el número de días.
-const norm=a=>({...a,gymDays:a.gymDays||OLD[a.days]||[],mins:+a.mins||60,sports:a.sports||[],injury:a.injury||[],ath:a.sports?.length?a.ath||'salud':'salud',para:a.para||'deporte'});
+const norm=a=>({...a,gymDays:a.gymDays||OLD[a.days]||[],mins:+a.mins||60,sports:a.sports||[],injury:a.injury||[],ath:a.sports?.length?a.ath||'salud':'salud',health:a.health||[],para:a.para||'deporte'});
 const gymBurn=(a,w)=>count(a)*4*w*a.mins/60;
 const sportBurn=(s,w,a)=>count(a)*burn(s.k,s.min,s.lv,w);
 const weekBurn=(a,w)=>DAYS.map((_,d)=>(a.gymDays.includes(d)?gymBurn(a,w):0)+a.sports.filter(s=>s.days.includes(d)).reduce((x,s)=>x+sportBurn(s,w,a),0));
@@ -75,55 +75,59 @@ refresco|Refrescos o zumos con azúcar|un vaso o una lata|140|0|35|0|0|0|
 alcohol|Alcohol|una cerveza, un vino o una copa|130|0.5|8|0|0|0|`.split('\n').map(l=>{const [k,n,u,kcal,p,c,f,fib,big,no]=l.split('|');return {k,n,u,kcal:+kcal,p:+p,c:+c,f:+f,fib:+fib,big:+big,no:no.split(' ')}});
 const OFTEN=[['0','Nunca o casi'],['1','1 vez por semana'],['2.5','2-3 por semana'],['5','4-6 por semana'],['7','1 vez al día'],['14','2 veces al día'],['21','3 o más al día']];
 const foodq=diet=>FOODQ.filter(f=>!f.no.includes(diet));
-// Media diaria de su semana normal. Devuelve null si no ha contestado.
+// Lo que se pregunta siempre; el resto es opcional y, si falta, se supone una semana corriente.
+const mainq=diet=>({vegana:'verdura fruta legumbre soja cereal pan nueces dulce refresco rapida alcohol',vegetariana:'verdura fruta legumbre huevo lacteo cereal pan dulce refresco rapida alcohol'}[diet]||'verdura fruta legumbre blanca pescado cereal pan dulce refresco rapida alcohol').split(' ');
+const TYP={verdura:7,fruta:7,legumbre:2,cereal:5,pan:7,blanca:2.5,roja:2.5,embutido:2.5,pescado:2,huevo:2.5,lacteo:7,queso:2.5,soja:0,nueces:2,batido:0,dulce:4,snack:1,rapida:1,refresco:2,alcohol:2};
+// Media diaria de su semana normal. Con pocas respuestas (rough) no da cifras, solo consejos de lo contestado.
 function week(a){
-  const W=a.week;if(!W||foodq(a.diet).some(f=>W[f.k]==null))return null;
+  const W=a.week||{},L=foodq(a.diet),known=L.filter(f=>W[f.k]!=null),M=mainq(a.diet),miss=M.filter(k=>W[k]==null);
+  if(known.length<3)return null;
   const o={kcal:0,p:0,c:0,f:0,fib:0},z={poca:.8,mucha:1.3}[a.size]||1,by={};
-  for(const f of foodq(a.diet)){const n=W[f.k]/7*(f.big?z:1);by[f.k]=n*f.kcal;for(const k in o)o[k]+=n*f[k]}
+  for(const f of L){const n=(W[f.k]??(f.k==='soja'&&a.diet!=='todo'?4:TYP[f.k]??0))/7*(f.big?z:1);if(W[f.k]!=null)by[f.k]=n*f.kcal;for(const k in o)o[k]+=n*f[k]}
   const oil={poco:12,mucho:38}[a.oil]||22,we={algo:115,mucho:285}[a.finde]||0; // aceite del día; extra del fin de semana repartido
   o.f+=oil+we*.5/9;o.c+=we*.5/4;o.kcal+=oil*9+we;
-  return {tot:o,by,we,oil,src:'week'};
+  return {tot:o,by,we,oil,src:'week',rough:miss.length>3,sup:L.filter(f=>W[f.k]==null).map(f=>f.n)};
 }
 // Qué cambiar primero para su objetivo, y qué ya hace bien.
 function compare(a,pl,now){
   const L=[],good=[],T=now.tot,t=pl.t,n=x=>Math.round(x).toLocaleString('es-ES',{useGrouping:'always'}),no=a.avoid||[],H=a.health||[],W=a.week||{},leg=!no.includes('legumbre'),v=a.diet==='vegana',vt=v||a.diet==='vegetariana';
-  const add=(w,x)=>L.push([w,x]),d=T.kcal-pl.tdee,low=d<-Math.max(600,pl.tdee*.25),say=k=>FOODQ.find(f=>f.k===k).n.toLowerCase(),slack=now.src==='logs'?.08:.15;
-  if(low)add(100,`Lo que has contado suma ${n(T.kcal)} kcal al día, muy por debajo de lo que gastas. Si tu peso no está bajando rápido, faltan cosas: raciones más grandes, salsas o picoteo. Apunta cuatro días en Hoy, uno de fin de semana, y lo sabré mejor.`);
+  const add=(w,x)=>L.push([w,x]),lt=(k,x)=>W[k]!=null&&W[k]<x,rough=now.rough,d=T.kcal-pl.tdee,low=d<-Math.max(600,pl.tdee*.25),say=k=>FOODQ.find(f=>f.k===k).n.toLowerCase(),slack=now.src==='logs'?.08:.15;
+  if(rough);else if(low)add(100,`Lo que has contado suma ${n(T.kcal)} kcal al día, muy por debajo de lo que gastas. Si tu peso no está bajando rápido, faltan cosas: raciones más grandes, salsas o picoteo. Apunta cuatro días en Hoy, uno de fin de semana, y lo sabré mejor.`);
   else{
     const c=t.kcal-T.kcal;
     if(Math.abs(c)<=t.kcal*slack)good.push('Las calorías de tu semana ya encajan más o menos con tu objetivo.');
     else add(90,`Para tu objetivo toca ${c>0?'subir':'bajar'} unas ${n(Math.abs(c))} kcal al día.${Math.abs(c)>400?' Hazlo en dos o tres semanas, no de golpe.':''}`);
   }
   const gap=t.p-T.p;
-  if(gap>12){
+  if(rough);else if(gap>12){
     const O=[];
-    if(!vt&&!no.includes('pescado')&&W.pescado<2.5)O.push('atún, merluza o salmón en dos cenas más');
-    if(!v&&!no.includes('lactosa')&&W.lacteo<14)O.push('un yogur proteico al día');
+    if(!vt&&!no.includes('pescado')&&lt('pescado',2.5))O.push('atún, merluza o salmón en dos cenas más');
+    if(!v&&!no.includes('lactosa')&&!(W.lacteo>=14))O.push('un yogur proteico al día');
     if(!vt&&W.embutido>=2.5)O.push('pollo o pavo a la plancha en lugar de embutido');
-    if(!v&&!no.includes('huevo')&&W.huevo<5)O.push('dos huevos en el desayuno varios días');
+    if(!v&&!no.includes('huevo')&&!(W.huevo>=5))O.push('dos huevos en el desayuno varios días');
     if(!no.includes('soja')&&vt)O.push('tofu o soja texturizada en una comida al día');
-    if(leg&&W.legumbre<5)O.push('legumbre tres o cuatro días');
+    if(leg&&lt('legumbre',5))O.push('legumbre tres o cuatro días');
     if(gap>40)O.push(v||no.includes('lactosa')?'un batido de proteína vegetal':'un batido de proteínas si no llegas con comida');
     add(85,`Te faltan unos ${n(gap)} g de proteína al día.${O.length?` Lo más fácil para ti: ${O.slice(0,2).join('; y ')}.`:' Reparte una ración en cada comida.'}`);
   }else good.push('Llegas bien a la proteína.');
   if(now.by){
     const X=['dulce','snack','rapida','refresco','alcohol'].map(k=>[k,now.by[k]||0]).sort((x,y)=>y[1]-x[1]),tot=X.reduce((s,x)=>s+x[1],0);
-    if(tot>T.kcal*.15&&tot>250){const m=X[0];add(pl.goal==='ganar'||pl.goal==='rendir'?60:88,`Dulces, aperitivos, comida rápida, refrescos y alcohol suman unas ${n(tot)} kcal al día. Empieza por lo que más pesa: ${say(m[0])}. ${t.kcal-T.kcal>t.kcal*slack?'Como te toca comer más, no lo quites sin más: cambia la mitad por comida de verdad, con proteína e hidratos.':`Con la mitad te ahorras unas ${n(m[1]/2)} kcal diarias.`}`)}
-    else good.push('Tomas pocos dulces, aperitivos y refrescos.');
-    if(W.verdura<10)add(70,H.includes('sintrom')?'Tomas poca verdura. Antes de subirla, avisa a quien te controla el Sintrom: el cambio afecta a la dosis.':H.includes('digestivo')?'Tomas poca verdura. Empieza por la que mejor te siente, cocida y en poca cantidad.':`Tomas verdura unas ${n(W.verdura)} veces por semana. Ponla en la comida y en la cena: llena mucho y casi no suma.`);else good.push('Buena cantidad de verdura.');
-    if(W.fruta<10)add(55,'Sube la fruta a dos piezas al día. Va muy bien de postre o antes de entrenar.');else good.push('Buena cantidad de fruta.');
-    if(leg&&!H.includes('digestivo')&&W.legumbre<2.5&&!(gap>12&&W.legumbre<5))add(50,'Toma legumbre tres días por semana: da fibra, hidratos y proteína a la vez.');
-    if(!vt&&W.pescado<2&&!no.includes('pescado')&&gap<=12)add(45,'Toma pescado dos veces por semana, una de ellas azul: sardinas, caballa o salmón.');
+    if(tot>(rough?pl.tdee:T.kcal)*.15&&tot>250){const m=X[0];add(pl.goal==='ganar'||pl.goal==='rendir'?60:88,`Dulces, aperitivos, comida rápida, refrescos y alcohol suman unas ${n(tot)} kcal al día. Empieza por lo que más pesa: ${say(m[0])}. ${!rough&&t.kcal-T.kcal>t.kcal*slack?'Como te toca comer más, no lo quites sin más: cambia la mitad por comida de verdad, con proteína e hidratos.':`Con la mitad te ahorras unas ${n(m[1]/2)} kcal diarias.`}`)}
+    else if(['dulce','refresco','rapida'].every(k=>W[k]!=null))good.push('Tomas pocos dulces, comida rápida y refrescos.');
+    if(W.verdura==null);else if(W.verdura<10)add(70,H.includes('sintrom')?'Tomas poca verdura. Antes de subirla, avisa a quien te controla el Sintrom: el cambio afecta a la dosis.':H.includes('digestivo')?'Tomas poca verdura. Empieza por la que mejor te siente, cocida y en poca cantidad.':`Tomas poca verdura. Ponla en la comida y en la cena: llena mucho y casi no suma.`);else good.push('Buena cantidad de verdura.');
+    if(W.fruta==null);else if(W.fruta<10)add(55,'Sube la fruta a dos piezas al día. Va muy bien de postre o antes de entrenar.');else good.push('Buena cantidad de fruta.');
+    if(leg&&!H.includes('digestivo')&&lt('legumbre',2.5)&&!(!rough&&gap>12))add(50,'Toma legumbre tres días por semana: da fibra, hidratos y proteína a la vez.');
+    if(!vt&&lt('pescado',2)&&!no.includes('pescado')&&(rough||gap<=12))add(45,'Toma pescado dos veces por semana, una de ellas azul: sardinas, caballa o salmón.');
     if(H.includes('gota')&&(W.alcohol>=1||W.roja>=5))add(89,'Con gota, lo primero es quitar el alcohol y dejar la carne roja en una o dos veces por semana.');
     if(H.includes('diabetes')&&W.refresco>=1)add(89,'Con diabetes, cambia los refrescos y zumos por agua o versiones sin azúcar. Guárdalos solo para una bajada de azúcar, como te haya indicado tu médico.');
     if(H.includes('corazon')&&(W.embutido>=2.5||W.rapida>=1||W.snack>=2.5))add(72,'Con la tensión alta o un problema de corazón, baja la sal: embutido, aperitivos y comida preparada son los que más llevan.');
     if(!vt&&W.embutido>=5)add(58,'Tomas embutido casi a diario. Déjalo en una o dos veces por semana.');
-    if(W.nueces<2.5&&!no.includes('frutos')&&pl.goal!=='perder')add(35,'Un puñado de frutos secos tres o más días suma energía y grasas buenas.');
+    if(lt('nueces',2.5)&&!no.includes('frutos')&&pl.goal!=='perder')add(35,'Un puñado de frutos secos tres o más días suma energía y grasas buenas.');
     if(now.we>200)add(65,`El fin de semana sube tu media unas ${n(now.we)} kcal al día. Mantén los horarios y la proteína, y elige una comida libre en lugar de dos días.`);
     if(v)add(75,'En una alimentación vegana hace falta un suplemento de vitamina B12. Pregunta la dosis en la farmacia o a tu médico.');
     else if(vt)add(40,'En una alimentación vegetariana conviene revisar la vitamina B12: consúltalo con tu médico.');
   }
-  const kg=T.c/pl.ref;if(pl.hrs>=6&&kg<4&&!low&&pl.goal!=='perder')add(80,`Entrenas ${n(pl.hrs)} horas por semana y tomas ${kg.toFixed(1).replace('.',',')} g de hidratos por kilo. Para rendir y recuperar, sube ${no.includes('gluten')?'el arroz, la patata, la quinoa o la fruta':'el arroz, la pasta, la patata, el pan o la fruta'} los días duros.`);
+  const kg=T.c/pl.ref;if(!rough&&pl.hrs>=6&&kg<4&&!low&&pl.goal!=='perder')add(80,`Entrenas ${n(pl.hrs)} horas por semana y tomas ${kg.toFixed(1).replace('.',',')} g de hidratos por kilo. Para rendir y recuperar, sube ${no.includes('gluten')?'el arroz, la patata, la quinoa o la fruta':'el arroz, la pasta, la patata, el pan o la fruta'} los días duros.`);
   return {todo:L.sort((x,y)=>y[0]-x[0]).slice(0,5).map(x=>x[1]),good};
 }
 // Test de tipo de cuerpo: respuestas 0 ectomorfo, 1 mesomorfo, 2 endomorfo.
@@ -148,6 +152,16 @@ const TYPES=[
 function facts(a,pl){
   const pal=pl.tdee/pl.bmr,o={pal,act:pal<1.4?'bajo':pal<1.6?'ligero':pal<1.85?'moderado':'alto'};
   if(pl.lean){const x=pl.lean/(a.height/100)**2,[lo,hi]=a.sex==='h'?[18,20.5]:[14.5,16.5];o.ffmi=x;o.mus=x<lo?'por debajo de la media':x>hi?'por encima de la media':'en la media'}
+  return o;
+}
+// Lo que dicen los datos extra: grasa visceral, cintura y músculo de cada lado. Umbrales prudentes y orientativos.
+function extra(a,m){
+  const o=[],lim=a.have==='smart'?13:10;
+  if(m.visceral)o.push(m.visceral>=lim?{bad:1,t:'Grasa visceral',d:`Nivel ${m.visceral}: por encima de lo recomendado (menos de ${lim}). Es la grasa que rodea los órganos. Baja al perder grasa, caminar a diario y tomar menos alcohol. Coméntalo en tu próxima revisión médica.`}:{t:'Grasa visceral',d:`Nivel ${m.visceral}: dentro de lo recomendado (menos de ${lim}).`});
+  if(m.waist){const q=m.waist/a.height;o.push(q>=.5?{bad:1,t:'Cintura',d:`Mide más de la mitad de tu altura. Bajarla de ${Math.round(a.height/2)} cm es una buena meta para tu salud, mejor que mirar solo el peso.`}:{t:'Cintura',d:'Mide menos de la mitad de tu altura: buena señal.'})}
+  const pair=(x,y,n,lim)=>{if(!(m[x]&&m[y]))return;const hi=Math.max(m[x],m[y]),df=(hi-Math.min(m[x],m[y]))/hi*100,weak=m[x]<m[y]?'derecho':'izquierdo';
+    o.push(df>=lim?{bad:1,side:n,t:`Músculo de ${n}`,d:`El lado ${weak} tiene un ${Math.round(df)} % menos. En los ejercicios a un lado, empieza por ese y haz las mismas repeticiones con el otro.${a.injury?.length?' Tras una lesión es normal: enséñaselo a tu fisio.':''}`}:{t:`Músculo de ${n}`,d:'Los dos lados están igualados.'})};
+  pair('armR','armL','los brazos',8);pair('legR','legL','las piernas',6);
   return o;
 }
 
@@ -276,7 +290,7 @@ function training(a,pl){
   const mine=a.routine||{},old=pl.age>=65,main=a.para==='deporte'?mainSport(a):null,fam=main&&FAM[FAMOF[main.k]];
   const bad0=severe(a),off0=new Set(bad0?[...(a.low?['sq','sv','hi','lu','lv','la','cu','ca','ad','po','ba','ag']:[]),...(a.up?['pu','ro','vp','vl','fa','mr','bi','tr','ag','po']:[])]:[]),ctx={k:{gym:'g',nada:'n'}[a.place]||'c',pro:!old&&!bad0&&!(a.health||[]).some(x=>['osteoporosis','corazon'].includes(x))&&(a.level==='medio'||a.level==='alto'),bad:a.injury.map(x=>ZONE[x]).join('')+((a.health||[]).includes('osteoporosis')?'e':'')};
   const sport=pl.hrs-a.gymDays.length*a.mins/60;
-  const sets=Math.max(2,Math.min(old||bad0?3:5,({nuevo:2,medio:3,alto:4}[a.level]||2)+(a.mins>=75?1:0)-(a.sleep==='0'?1:0)-(sport>=8?1:0))),max=a.mins<=30?4:a.mins<=45?5:9;
+  const easy=a.easy&&a.easy>=new Date().toISOString().slice(0,10),sets=Math.max(2,Math.min(easy?2:old||bad0?3:5,({nuevo:2,medio:3,alto:4}[a.level]||2)+(a.mins>=75?1:0)-(a.sleep==='0'?1:0)-(sport>=8?1:0))),max=a.mins<=30?4:a.mins<=45?5:9;
   const grow=pl.goal==='ganar'||pl.goal==='recomp'?'8-12':'10-15',big=new Set(['sq','sv','lv','hi','lu','pu','ro','vl']);
   const rep=x=>x==='po'?'3-5':fam&&ctx.pro&&big.has(x)?'5-8':fam?'8-12':grow;
   const wk=DAYS.map((name,i)=>({i,name,match:a.ath!=='salud'&&a.match!=null&&a.match!==''&&+a.match===i,sports:a.sports.filter(s=>s.days.includes(i))}));
@@ -341,42 +355,171 @@ function compose(d,g,skip){
   return o;
 }
 // Propone subir o bajar calorías según el ritmo real de cambio de peso.
-function trend(ms,goal){
-  if(ms.length<2)return null;
-  const last=ms[ms.length-1],t=d=>{const [y,m,x]=d.split('-').map(Number);return Date.UTC(y,m-1,x)/864e5};
-  const prev=[...ms].reverse().find(x=>t(last.date)-t(x.date)>=14); if(!prev)return null;
-  const wk=(t(last.date)-t(prev.date))/7, pct=(last.weight-prev.weight)/prev.weight*100/wk;
-  let d=0,why='Vas a un ritmo adecuado para tu objetivo.';
-  if(goal==='perder'){if(pct>-.2){d=-100;why='El peso casi no baja.'}else if(pct<-1){d=150;why='Estás bajando demasiado rápido.'}}
-  else if(goal==='ganar'){if(pct<.1){d=100;why='El peso casi no sube.'}else if(pct>.5){d=-100;why='Estás subiendo demasiado rápido.'}}
-  else if(Math.abs(pct)>.4){d=pct>0?-100:100;why=pct>0?'El peso está subiendo.':'El peso está bajando.'}
-  return {pct,d,why,date:last.date};
+const dayN=d=>{const [y,m,x]=d.split('-').map(Number);return Date.UTC(y,m-1,x)/864e5};
+// Recta por todos los pesos, con su margen de error: el peso baila cada día por el agua y la digestión.
+function slope(w){
+  const mid=[...w].map(m=>m.weight).sort((a,b)=>a-b)[w.length>>1],L=w.filter(m=>Math.abs(m.weight/mid-1)<.1),n=L.length;if(n<3)return null;
+  const x=L.map(m=>dayN(m.date)),y=L.map(m=>m.weight),mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n,S=x.reduce((s,v)=>s+(v-mx)**2,0);if(!S)return null;
+  const b=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/S,e=y.reduce((s,v,i)=>s+(v-my-b*(x[i]-mx))**2,0),sd=Math.max(Math.sqrt(e/Math.max(1,n-2)),my*.006);
+  return {day:b,se:sd/Math.sqrt(S),mean:my,end:my+b*(Math.max(...x)-mx),n,span:Math.max(...x)-Math.min(...x)};
+}
+const fullDays=(by,bmr,from,to)=>Object.entries(by).filter(([d,x])=>d>=from&&d<to&&x.n>=2&&x.kcal>=bmr*.6);
+// Qué cuesta más y un solo paso pequeño para cada cosa. Dos por tema, para no repetir el mismo dos semanas seguidas.
+const HARD={
+ hambre:['Pasaba hambre',['Pon verdura y una ración de proteína en la comida y en la cena antes que nada: es lo que más llena.','Guarda una merienda con proteína para tu peor hora: un yogur, fruta con frutos secos o un huevo.']],
+ picar:['Picaba entre horas',['Deja a mano solo lo que quieras comer. Lo demás, fuera de la vista o sin comprar.','Cuando te entre el ansia, espera diez minutos y bebe agua. Si sigue, tómate la merienda sentado y sin pantalla. Si sientes que pierdes el control al comer, cuéntaselo a tu médico.']],
+ tiempo:['No tenía tiempo de cocinar',['Un día a la semana cocina doble de arroz, legumbre y pollo o tofu. Ten verdura congelada: se hace en cinco minutos.','Ten tres comidas de emergencia sin cocinar: legumbre de bote, conservas, ensalada de bolsa, pan.']],
+ fuera:['Comía fuera',['Fuera, elige plato con proteína y verdura, bebe agua y decide antes de llegar si tomas pan o postre, no los dos.','Los días que comes fuera, haz más ligera la otra comida grande, sin saltártela.']],
+ finde:['Los fines de semana',['Elige una comida libre el fin de semana y disfrútala. Las demás, como un día normal.','El sábado desayuna y come a tu hora: llegar con hambre a la cena es lo que más descuadra.']],
+ cansado:['Cansancio o poco sueño',['Esta semana, acuéstate media hora antes. Dormir poco da más hambre y peor entreno.','Si no puedes con la sesión entera, haz los tres primeros ejercicios y ya cuenta.']],
+ poca:['Me costaba comer tanto',['Añade energía sin volumen: aceite de oliva, frutos secos si puedes tomarlos, o un batido entre horas.','Reparte en una toma más al día en lugar de agrandar los platos.']],
+ ganas:['Me faltaban ganas',['Baja el listón: esta semana solo proteína en cada comida y dos entrenos cortos.','Pon día y hora a tus entrenos, como una cita. Diez minutos valen.']],
+ malo:['He estado enfermo o lesionado',['Primero recupérate. Vuelve con la mitad de series y sube en una o dos semanas.','No recortes comida mientras te recuperas. Si es una lesión, ponla en tus respuestas y adapto el plan.']]
+};
+const tipFor=(k,n=0)=>HARD[k]?.[1][n%2]||'';
+// Analiza la evolución: qué pasa, por qué y un paso. Solo toca las calorías si está claro que hace falta.
+function progress({ms,by={},checks=[],train=null,a,pl,adjFor='',since='',adj0=0,today}){
+  const goal=pl.goal,k=pl.t.kcal,W=ms.filter(m=>m.weight),T=dayN(today),out={k:'pronto',t:'',why:[],step:'',act:null},n1=x=>Math.abs(x).toFixed(1).replace('.',','),H=a.health||[];
+  const C=checks.filter(c=>T-dayN(c.date)<=Math.max(28,(a.freq||7)*3+3)).sort((x,y)=>x.date<y.date?-1:1),last=C.at(-1),obs=last?.hard&&last.hard!=='nada'?last.hard:null,rep=obs?C.slice(0,-1).filter(c=>c.hard===obs).length:0;
+  const F={si:1,medias:.5,no:0},fl=C.filter(c=>c.follow in F).slice(-3).map(c=>F[c.follow]),favg=fl.length?fl.reduce((x,y)=>x+y)/fl.length:null;
+  const iso=n=>new Date(n*864e5).toISOString().slice(0,10);
+  // Tras un ajuste se empieza a contar de nuevo; la primera semana de una dieta baja sobre todo agua.
+  const from=Math.max(T-42,adjFor?dayN(adjFor):0),wAll=W.filter(m=>dayN(m.date)>=from),early=since?dayN(since)+6:0,wLate=wAll.filter(m=>dayN(m.date)>=early),long=W.filter(m=>T-dayN(m.date)<=130&&(!adjFor||m.date>=adjFor)),w=wLate.length>=4?wLate:wAll.length>=4||long.length<3||dayN(long.at(-1).date)-dayN(long[0].date)<45?wAll:long,few=w===long;
+  const L=fullDays(by,pl.bmr,iso(Math.max(from,T-21)),today),eat=L.length?L.reduce((s,[,x])=>s+x.kcal,0)/L.length:null;
+  const lastW=W.at(-1),gone=lastW?T-dayN(lastW.date):null,step=x=>{out.step=x;return out};
+  const life=obs?tipFor(obs,rep):'',add0=x=>out.why.push(x);
+  // Composición: primera y última medida del mismo tipo con tres semanas o más entre ellas.
+  const ends=f=>{const q=ms.filter(m=>f(m)&&T-dayN(m.date)<=150);if(q.length<2)return null;const z=q.at(-1),y=q.find(m=>dayN(z.date)-dayN(m.date)>=21);return y&&[y,z]};
+  const fa=ends(m=>m.weight&&m.fat),wa=ends(m=>m.waist),mu=ends(m=>m.muscle);
+  const dFat=fa?fa[1].weight*fa[1].fat/100-fa[0].weight*fa[0].fat/100:null,dLean=fa?(fa[1].weight-fa[0].weight)-dFat:null,dWaist=wa?wa[1].waist-wa[0].waist:null,dMus=mu?mu[1].muscle-mu[0].muscle:null;
+  const leaner=(dFat!=null&&dFat<=-1)||(dWaist!=null&&dWaist<=-2),fatter=(dFat!=null&&dFat>=1.5)||(dWaist!=null&&dWaist>=3);
+  out.body={dFat,dLean,dWaist,dMus};
+  if(!W.length)return out;
+  if(gone>Math.max(21,(a.freq??14)+14)){out.k='vuelta';out.t=`Hace ${gone} días que no te pesas`;out.why.push('No pasa nada, y no hay nada que compensar. Retoma desde hoy con tu plan normal.');return step('Pésate mañana al levantarte y apunta esa medida. Con eso basta para volver.')}
+  const S=slope(w),ok=!!S&&(S.n>=4||few&&S.n>=3)&&S.span>=14,trend=ok?S.day*7/S.mean*100:null;
+  const eatTxt=()=>`En ${L.length} días completos has comido unas ${Math.round(eat).toLocaleString('es-ES',{useGrouping:'always'})} kcal de media, y tu plan son ${k.toLocaleString('es-ES',{useGrouping:'always'})}.`;
+  const drop=(lastW.weight-W[0].weight)/W[0].weight*100;
+  // Comer muy por debajo del plan se avisa siempre, aunque el peso baje como quería.
+  if(L.length>=5&&eat<k*.8&&(trend==null||trend<-.15)){
+    out.k='poco';out.t='Estás comiendo demasiado poco';add0(eatTxt());add0(drop<=-10?'Ya has perdido mucho peso. Pide cita con tu médico para revisar cómo vas.':'Si falta comida por apuntar, añádela. Si no, así se pierde músculo y es difícil de mantener.');
+    return step(last?.hard==='poca'?life:'Sube esta semana hasta tus calorías: añade una toma más, con proteína. Comer menos que tu plan no ayuda.');
+  }
+  if(goal==='perder'&&drop<=-15&&T-dayN(W[0].date)<=200&&(trend==null||trend<-.3)){out.k='medico';out.t='Has perdido mucho peso en poco tiempo';add0(`Llevas un ${n1(drop)} % menos. Es un buen momento para parar, mantenerte unas semanas y revisarte.`);out.act={goal:'mantener'};return step('Pide cita con tu médico y pasa a mantenerte. Podrás seguir después.')}
+  if(!ok){
+    out.k=adjFor?'espera':'pronto';out.t=adjFor?'Dale tiempo al cambio':'Aún es pronto para juzgar';
+    const nW=new Set(w.map(m=>m.date)).size,sp=nW?dayN(w.at(-1).date)-dayN(w[0].date):0;out.need=[Math.min(14,sp),Math.min(4,nW)];
+    out.why.push(`El peso sube y baja cada día por el agua. Para ver la tendencia necesito cuatro pesos en dos semanas: llevas ${nW} ${nW===1?'peso':'pesos'} en ${sp} días.`);
+    if(leaner)out.why.push(dWaist<=-2?`Buena señal: tu cintura ha bajado ${n1(dWaist)} cm.`:`Buena señal: has perdido unos ${n1(dFat)} kg de grasa.`);
+    if(favg!=null&&favg<.75)out.why.push('De momento, lo importante es coger el hábito, no el número.');
+    return step(life||'Pésate dos días fijos por semana, al levantarte y antes de desayunar.');
+  }
+  const pct=S.day*7/S.mean*100,se=S.se*7/S.mean*100,up=x=>pct-1.3*se>x,dn=x=>pct+1.3*se<x;
+  out.rate={kg:S.day*7,pct,lo:(S.day-1.3*S.se)*7,hi:(S.day+1.3*S.se)*7};
+  const lossAll=(S.end-W[0].weight)/W[0].weight*100;
+  if(goal!=='perder'&&lossAll<=-5&&T-dayN(W[0].date)<=185&&dn(-.1)){out.k='medico';out.t='Has perdido peso sin buscarlo';out.why.push(`Son un ${n1(lossAll)} % desde tu primer peso, y tu objetivo no era ese.`);out.act={d:150};return step('Pide cita con tu médico para saber la causa. Mientras tanto, come tu plan completo.')}
+  if(a.target&&(goal==='perder'&&S.end<=a.target||goal==='ganar'&&S.end>=a.target)){out.k='meta';out.t='Has llegado a tu peso objetivo';out.why.push('Ahora lo difícil y lo más útil es quedarte aquí.');out.act={goal:'mantener'};return step('Pasa a mantenerte: subiré o bajaré tus calorías hasta lo que gastas.')}
+  // ¿Sigue el plan? 1 come de más, -1 come de menos, 0 encaja, null no se sabe.
+  const dev=eat!=null&&L.length>=5?eat/k-1:null,way=dev==null?null:dev>.08?1:dev<-.08?-1:0;
+  const follows=way===0&&!(favg<.5)||(way==null&&favg!=null&&fl.length>=2&&favg>=.75),breaks=favg!=null&&favg<.75;
+  const manual=!!pl.manual,room=k-(pl.floor||0);
+  const cyc=a.sex==='m'&&pl.age>=13&&pl.age<=55?'Si tienes la regla, compara con la misma semana del mes anterior: puedes retener uno o dos kilos de agua.':'';
+  const lazy=train&&train.plan>=4&&train.done>0&&train.done/train.plan<.5;
+  const add=x=>x&&out.why.push(x),adj=d=>{if(manual){add('Tus cantidades las has puesto tú o tu profesional: enséñale esta evolución antes de cambiarlas.');return}out.act={d}};
+  const notFollow=()=>{
+    if(C.length>=3&&fl.length>=3&&favg<=.5&&goal==='perder'&&a.pace!=='suave'){add('Llevas varias semanas sin poder seguirlo. Eso no es falta de voluntad: el plan te queda demasiado exigente.');out.act={pace:'suave'};return step(life||'Pasa a un ritmo más suave. Un plan fácil que cumples gana a uno perfecto que dejas.')}
+    return step(life||(goal==='ganar'?tipFor('poca'):'Elige una sola comida al día y hazla como dice tu plan. La semana que viene, otra.'));
+  };
+  // Pérdida demasiado rápida
+  if(goal==='perder'&&dn(-1)||goal!=='perder'&&goal!=='ganar'&&dn(-.6)){
+    out.k='rapido';out.t='Estás bajando demasiado rápido';add('A este ritmo se pierde también músculo, y luego se recupera antes.');
+    if(way===-1){add(eatTxt()+' Comes menos de lo que te toca.');return step('No hace falta comer menos que tu plan: llega a tus calorías y a tu proteína.')}
+    if(H.includes('glp1'))add('Con tu medicación es frecuente: cuéntaselo a quien te la receta.');if(pct<-1.5)add('Si no sabes por qué, o te notas débil o mareado, ve al médico.');
+    adj(150);return step('Sube la comida, sobre todo hidratos y proteína, y mantén la fuerza.');
+  }
+  if(goal==='perder'){
+    if(dn(-.15)||(pct<=-.2&&pct>=-1&&se<.35)){
+      out.k='bien';out.t='Vas bien: no cambies nada';add('Tu peso baja a un ritmo sano.');
+      if(dLean!=null&&dLean<-1.5&&dLean/(dFat+dLean)>.4){out.k='musculo';out.t='Bajas, pero puede que pierdas músculo';out.why=[`De lo perdido, unos ${n1(dLean)} kg no son grasa. Una parte puede ser agua: repite la medición igual que la primera.`];return step(a.gymDays?.length?'Llega cada día a tu proteína y no bajes el peso que levantas.':'Añade dos días de fuerza a la semana y llega cada día a tu proteína.')}
+      if(breaks)add('Y eso que alguna semana te ha costado: con lo que haces ya basta.');return step(life||'Sigue igual. Pésate dos veces por semana.');
+    }
+    if(up(-.23)){
+      const rise=up(.15);out.k=rise?'sube':'parado';out.t=rise?'Tu peso está subiendo':'Tu peso no baja';
+      if(leaner&&!rise){out.k='recomp';out.t='El peso no baja, pero tú sí mejoras';add(dWaist<=-2?`Tu cintura ha bajado ${n1(dWaist)} cm: pierdes grasa y mantienes o ganas músculo.`:`Has perdido unos ${n1(dFat)} kg de grasa: el músculo compensa en la báscula.`);return step('No cambies nada. Guíate por la cintura y la ropa, más que por el peso.')}
+      if(last?.hard==='malo'){add('Has estado enfermo o lesionado: es normal, y no es momento de recortar.');return step(life)}
+      if(way===1){add(eatTxt());add('Ahí está la causa: el plan no falla.');return notFollow()}
+      if(breaks){add('Dices que te ha costado seguir el plan. Bajar más las calorías lo haría aún más difícil, así que no las toco.');return notFollow()}
+      if(way===-1){add(eatTxt()+' Con eso deberías bajar.');add('Lo más probable es que falten cosas por apuntar: aceite, salsas, picoteo, bebidas.');return step('Durante cuatro días apunta todo, también lo que pruebas al cocinar, y pesa el aceite.')}
+      if(follows&&adj0<=-100&&way==null){add('Ya bajé tus calorías una vez y el peso sigue igual. No quiero recortar más a ciegas.');return step('Apunta cuatro días completos, uno de fin de semana, con el aceite y las bebidas. Ahí veremos qué pasa.')}
+      if(follows){add('Sigues el plan y el peso no responde: tu gasto real es menor de lo que calculé.');if(cyc)add(cyc);if(room<60){add('No bajo más tus calorías: comer menos de eso no sería sano.');return step('Suma 20 o 30 minutos caminando al día. Si en un mes sigue igual, pide una revisión médica.')}adj(-Math.min(100,Math.floor(room/10)*10));return step('Bajo un poco las calorías y lo volvemos a mirar en dos semanas.')}
+      add('No sé si es el plan o que cuesta seguirlo, y no quiero hacerte comer menos sin motivo.');if(cyc)add(cyc);return step('Haz la revisión y apunta cuatro días completos. Con eso sabré qué tocar.');
+    }
+  }else if(goal==='ganar'){
+    if(up(.5)){out.k='sube';out.t='Estás subiendo demasiado rápido';add('Por encima de este ritmo, casi todo lo que sobra es grasa.');if(way===1){add(eatTxt());return step('Vuelve a las cantidades de tu plan: no necesitas más para ganar músculo.')}adj(-100);return step('Bajo un poco las calorías y seguimos con la fuerza.')}
+    if(up(.02)||(pct>=.08&&pct<=.5&&se<.3)){out.k='bien';out.t='Vas bien: no cambies nada';add('Tu peso sube despacio, que es como se gana músculo con poca grasa.');if(fatter)add('Parte de lo ganado es grasa. Si tu cintura sigue subiendo, afinaremos.');if(lazy)add(`Has marcado ${train.done} de ${train.plan} entrenos. Sin fuerza, lo que sube es grasa.`);return step(lazy?tipFor('ganas',1):life||'Intenta subir algo de peso o una repetición en cada entreno.')}
+    if(dn(.08)){
+      out.k='parado';out.t=dn(-.1)?'Tu peso está bajando':'Tu peso no sube';
+      if(dMus!=null&&dMus>=.7){out.k='recomp';out.t='El peso no sube, pero ganas músculo';add(`Has ganado unos ${n1(dMus)} kg de músculo.`);return step('Sigue igual: vas mejor de lo que dice la báscula.')}
+      if(last?.hard==='malo'){add('Has estado enfermo o lesionado: es normal.');return step(life)}
+      if(way===-1){add(eatTxt()+' Te falta comida.');return step(life||tipFor('poca'))}
+      if(breaks){add('Dices que te ha costado seguir el plan: antes de subirlo, vamos a hacerlo más fácil.');return notFollow()}
+      if(follows&&adj0>=200&&way==null){add('Ya subí tus calorías dos veces y el peso sigue igual. Antes de subir más, quiero ver qué comes.');return step('Apunta cuatro días completos, uno de fin de semana. Es fácil creer que comemos más de lo que comemos.')}
+      if(follows||way===1){add('Comes lo previsto y el peso no sube: gastas más de lo que calculé.');adj(100);return step('Subo un poco las calorías. Reparte el extra en hidratos.')}
+      add('No sé si comes lo previsto, así que no cambio nada todavía.');return step('Haz la revisión y apunta cuatro días completos.');
+    }
+  }else{
+    const g=goal==='recomp';
+    if(up(.15)){
+      out.k='sube';out.t='Tu peso está subiendo';
+      if(leaner||(dMus!=null&&dMus>=.7&&!fatter)){out.k='recomp';out.t='Subes de peso, pero en la buena dirección';add(leaner?'Tu grasa o tu cintura bajan: lo que sube es músculo o agua.':`Has ganado unos ${n1(dMus)} kg de músculo.`);return step('No cambies nada.')}
+      if(way===1){add(eatTxt());return notFollow()}if(breaks){add('Dices que te ha costado seguir el plan. No lo toco: vamos a hacerlo más fácil.');return notFollow()}
+      if(follows&&adj0<=-100&&way==null){add('Ya bajé tus calorías una vez y sigue igual. No quiero recortar más a ciegas.');return step('Apunta cuatro días completos, uno de fin de semana, con el aceite y las bebidas. Ahí veremos qué pasa.')}
+      if(follows){add('Comes lo previsto y aun así subes: gastas algo menos de lo que calculé.');add(cyc);if(room<60)return step('Suma 20 minutos caminando al día.');adj(-Math.min(100,Math.floor(room/10)*10));return step('Bajo un poco las calorías y lo miramos en dos semanas.')}
+      add('No sé si es el plan o la comida de estos días.');add(cyc);return step('Haz la revisión y apunta cuatro días completos.');
+    }
+    if(dn(-.15)&&!(g&&pct>-.5)){
+      out.k='baja';out.t='Tu peso está bajando';
+      if(way===-1){add(eatTxt()+' Comes menos de lo que te toca.');return step(life||'Llega a tus calorías: comer de menos te quita fuerza y descanso.')}
+      if(breaks){add('Dices que te ha costado seguir el plan.');return notFollow()}
+      add('Gastas algo más de lo que calculé.');adj(100);return step('Subo un poco las calorías, sobre todo en hidratos.');
+    }
+    if(se<.3){out.k='bien';out.t=g&&leaner?'Vas muy bien: menos grasa con el mismo peso':'Vas bien: tu peso está estable';
+      add(g?(leaner?(dWaist<=-2?`Tu cintura ha bajado ${n1(dWaist)} cm.`:`Has perdido unos ${n1(dFat)} kg de grasa.`):'Al perder grasa y ganar músculo a la vez, el peso casi no se mueve.'):goal==='rendir'?'Comes lo que gastas: así rindes y te recuperas.':'Comes más o menos lo que gastas.');
+      if(fatter){out.k='grasa';out.t='Mismo peso, pero algo más de grasa';out.why=[dWaist>=3?`Tu cintura ha subido ${n1(dWaist)} cm.`:`Tienes unos ${n1(dFat)} kg más de grasa.`,'Suele pasar al entrenar menos fuerza o quedarse corto de proteína.'];return step(lazy?tipFor('ganas',1):'Llega a tu proteína y haz al menos dos días de fuerza.')}
+      if(lazy&&g){add(`Has marcado ${train.done} de ${train.plan} entrenos. La fuerza es lo que más cambia tu cuerpo ahora.`);return step(tipFor('ganas',1))}
+      return step(life||(g?'Mídete la cintura una vez al mes: es la que dirá si avanzas.':'Sigue igual.'));}
+  }
+  if(leaner&&goal!=='ganar'){out.k='recomp';out.t='El peso apenas cambia, pero tú sí mejoras';add(dWaist<=-2?`Tu cintura ha bajado ${n1(dWaist)} cm: pierdes grasa y mantienes o ganas músculo.`:`Has perdido unos ${n1(dFat)} kg de grasa: el músculo compensa en la báscula.`);return step('No cambies nada. Guíate por la cintura y la ropa, más que por el peso.')}
+  out.k='dudoso';out.t='Todavía no está claro';add(`Tu peso cambia entre ${(out.rate.lo>0?'+':'−')+n1(out.rate.lo)} y ${(out.rate.hi>0?'+':'−')+n1(out.rate.hi)} kg por semana. Es un margen demasiado ancho para tocar tu plan.`);add(cyc);
+  return step(life||'Pésate dos o tres veces por semana, siempre al levantarte. En una o dos semanas se verá.');
 }
 // Gasto real: lo que ha comido de media menos lo que explica el cambio de peso (7.700 kcal por kilo).
 // meals: {fecha: {kcal, n}} de los días apuntados. Devuelve cuánto falta o el gasto medido.
+// Se vuelve a medir como mucho cada cuatro semanas y si cambia de verdad.
+const canFix=(R,fix)=>!!R?.ready&&!R.odd&&(!fix||(dayN(R.date)-dayN(fix.date)>=28&&Math.abs(R.k/fix.k-1)>.03));
 function real(ms,meals,pl,today){
-  const t=d=>{const [y,m,x]=d.split('-').map(Number);return Date.UTC(y,m-1,x)/864e5},T=t(today);
-  const w=ms.filter(m=>m.weight&&T-t(m.date)<=35),first=w[0],last=w[w.length-1];
-  const inside=Object.entries(meals).filter(([d,x])=>first&&d>=first.date&&d<today&&x.n>=2&&x.kcal>=pl.bmr*.6);
-  const span=first?t(last.date)-t(first.date):0,out={span,days:inside.length,weights:new Set(w.map(m=>m.date)).size};
-  out.ready=span>=14&&out.weights>=4&&out.days>=10&&out.days>=span*.6;
-  if(!out.ready)return out;
-  // Recta de tendencia: el peso baila de un día a otro.
-  const x=w.map(m=>t(m.date)),y=w.map(m=>m.weight),mx=x.reduce((a,b)=>a+b)/x.length,my=y.reduce((a,b)=>a+b)/y.length;
-  const slope=x.reduce((s,v,i)=>s+(v-mx)*(y[i]-my),0)/x.reduce((s,v)=>s+(v-mx)**2,0);
-  const eat=inside.reduce((s,[,v])=>s+v.kcal,0)/inside.length,tdee=eat-slope*7700,k=tdee/pl.raw;
-  Object.assign(out,{eat:r(eat),slope:slope*7,tdee:r(tdee,10),date:last.date});
-  // Muy lejos de la fórmula casi siempre es comida sin apuntar: no se usa.
-  out.odd=k<.75||k>1.3;out.k=(1+2*k)/3;return out;
+  const T=dayN(today),w=ms.filter(m=>m.weight&&T-dayN(m.date)<=42),first=w[0],last=w.at(-1);
+  const inside=first?fullDays(meals,pl.bmr,first.date,today):[];
+  const span=first?dayN(last.date)-dayN(first.date):0,out={span,days:inside.length,weights:new Set(w.map(m=>m.date)).size};
+  out.ready=span>=21&&out.weights>=6&&out.days>=12&&out.days>=span*.5;const S=out.ready&&slope(w);
+  if(!S){out.ready=false;return out}
+  const eat=inside.reduce((s,[,v])=>s+v.kcal,0)/inside.length,tdee=eat-S.day*7700,k=tdee/pl.raw,e=S.se*7700/pl.raw;
+  Object.assign(out,{eat:r(eat),slope:S.day*7,tdee:r(tdee,10),date:last.date});
+  // Muy lejos de la fórmula casi siempre es comida sin apuntar: no se usa. Cuanto más ruido, menos se corrige.
+  out.odd=k<.75||k>1.3;out.k=1+(k-1)*.0144/(.0144+e*e);return out;
 }
 // Lo fiable que es el plan con los datos que hay, y qué lo mejora más.
+// next: el dato que más mejora el plan ahora mismo; go: paso del cuestionario donde se añade.
 function trust(a,m,pl){
-  if(pl.real)return {n:4,t:'Muy alta',d:'Sale de tus propios pesos y comidas. Sigue apuntando para mantenerla al día.'};
-  const next='Pésate dos veces por semana y apunta lo que comes durante dos o tres semanas: mediré tu gasto real.';
-  if(m.bmr||(m.fat&&m.muscle))return {n:3,t:'Alta',d:next};
-  if(pl.fat)return {n:2,t:'Buena',d:next};
-  if(a.have==='nada')return {n:0,t:'Orientativa',d:'Usa un peso aproximado. Pésate en una farmacia o en un gimnasio y añádelo en Progreso.'};
-  return {n:1,t:'Básica',d:`Con tu peso ya calculo bien calorías y proteína. Para afinar, mídete con una cinta la cintura y el cuello${a.sex==='m'?', y la cadera':''}, y añádelo en Progreso: sabré también tu grasa.`};
+  const g=a.gaps||[],log='Pésate dos veces por semana y apunta lo que comes durante tres semanas: mediré tu gasto real.';
+  const n=pl.real?4:a.have==='nada'?0:(m.bmr||(m.fat&&m.muscle))?3:pl.fat?2:1,k=Math.max(0,n-(n<4&&(g.includes('dia')||g.includes('dep'))?1:0));
+  const o={n:k,t:['Orientativa','Básica','Buena','Alta','Muy alta'][k],d:log};
+  if(pl.real)o.d='Sale de tus propios pesos y comidas. Sigue apuntando para mantenerla al día.';
+  else if(a.have==='nada')o.d='Uso un peso aproximado. Pésate en una farmacia o en un gimnasio y añádelo en Progreso.';
+  else if(g.includes('dia'))Object.assign(o,{d:'Lo que más ayuda ahora: dime cómo es tu día y cuánto caminas. Son dos toques.',go:'dia'});
+  else if(g.includes('dep'))Object.assign(o,{d:'Lo que más ayuda ahora: di qué días y cuántos minutos haces deporte.',go:'dep'});
+  else if(!pl.fat)o.d=`Con tu peso ya calculo calorías y proteína. Para afinar, mídete con una cinta la cintura y el cuello${a.sex==='m'?', y la cadera':''}, y añádelo en Progreso: sabré también tu grasa.`;
+  else if(!week(a))Object.assign(o,{d:'Lo que más ayuda ahora: cuéntame tu semana de comida y te digo qué cambiar primero.',go:'comer'});
+  return o;
 }
 // Deportes: intensidad en MET (suave, media, fuerte). Se resta el gasto en reposo.
 const SPORT={correr:['Correr',7,9.5,11.5],andar:['Caminar',3.5,4.3,5],bici:['Bicicleta',5,7.5,10],nadar:['Natación',5.3,7,9.5],futbol:['Fútbol',6,7.5,10],padel:['Pádel o tenis',4.5,6,7.5],basket:['Baloncesto',5,6.5,8],hiit:['HIIT o CrossFit',6,8,10],yoga:['Yoga o pilates',2.5,3,4],triatlon:['Triatlón',6.5,8.5,11],remo:['Remo',5,7.5,10.5],balonmano:['Balonmano',6,8,11],rugby:['Rugby',6,8,10],voley:['Voleibol',3.5,5,7],lucha:['Artes marciales o boxeo',5,7.5,10],escalada:['Escalada',5,6.5,8],baile:['Baile',4,5.5,7.5],otro:['Otro deporte',4,6,8]};
@@ -390,6 +533,6 @@ function dayTarget(pl,s,extra=0){
   const shift=r(k*(today-pl.ex),10),add=r(extra*pl.cnt,10);
   t.kcal+=shift+add;t.c=r(t.c+(shift+add)/4);return {...t,shift,extra:add};
 }
-return {FAMOF,FOODQ:foodq,OFTEN,week,ZN,EX,real,trust,TYPES,facts,DAY,SLOTS,split,compare,body,norm,compose,SPORT,burn,dayTarget,plan,training,trend,age,GOAL,DAYS};
+return {FAMOF,FOODQ:foodq,mainq,extra,progress,canFix,HARD,tipFor,OFTEN,week,ZN,EX,real,trust,TYPES,facts,DAY,SLOTS,split,compare,body,norm,compose,SPORT,burn,dayTarget,plan,training,age,GOAL,DAYS};
 })();
 if(typeof module!=='undefined')module.exports=Calc;
