@@ -1,0 +1,8 @@
+<!doctype html><meta charset=utf8><style>@font-face{font-family:Montserrat;font-weight:900;src:url(/nm/@fontsource/montserrat/files/montserrat-latin-900-normal.woff2)}body{margin:0;font-family:Montserrat;font-weight:900}</style>a
+<script type=importmap>{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<script type=module>
+await document.fonts.load('900 20px Montserrat');
+const ep=new URLSearchParams(location.search).get('ep');
+const M=await import('./motor.js'),E=await import(`./${ep}/escena.js`),J=await(await fetch('/out/tiempos.json')).json();
+window.dur=J.dur;window.frame=t=>{const L=J.lines;let i=L.length-1;while(i&&L[i].t>t)i--;const l=L[i],lt=t-l.t;M.reset();const o=E.planos[i](lt,M.cl(lt/l.d),l);M.present();o?.();const c=l.caps.find(c=>t>=c.a&&t<c.b);if(c)M.caption(c.w,t-c.a);return M.jpg()};window.ready=1;
+</script>
