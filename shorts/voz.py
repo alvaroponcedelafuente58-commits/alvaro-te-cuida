@@ -7,7 +7,7 @@ tts=so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=
 S=44100;rng=np.random.default_rng(3);NARR=1
 def filt(x,f,t):return sosfilt(butter(2,f,t,fs=S,output='sos'),x)
 def say(t,sid):
-    g=so.GenerationConfig();g.sid=sid;g.speed=1.17;g.num_steps=16;g.extra={'lang':'es'}
+    g=so.GenerationConfig();g.sid=sid;g.speed=1.1;g.num_steps=12;g.extra={'lang':'es'}
     a=tts.generate(t,g);x=np.array(a.samples,dtype=float);assert a.sample_rate==S
     # recorta los silencios de los bordes y acorta las pausas internas a 0,14 s
     e=np.convolve(abs(x),np.ones(441)/441,'same')>.006;i=np.where(e)[0];x,e=x[i[0]:i[-1]+900],e[i[0]:i[-1]+900]
@@ -22,7 +22,7 @@ def chunks(l):
     for w in l.split():
         if '*' in w[:3]:hl=True
         ws.append([w.replace('*',''),hl])
-        if '*' in w[-3:] and len(w)>1:hl=False
+        if re.search(r'\w[^\w*]*\*',w):hl=False
     ch=[];cur=[];n=lambda c:sum(len(q[0])+1 for q in c)
     for w in ws:
         if cur and (cur[-1][0][-1] in '.?!:,' and n(cur)>7 or n(cur)+len(w[0])>21 and len(cur[-1][0].strip('¡¿'))>3 or n(cur)+len(w[0])>30):ch.append(cur);cur=[]
