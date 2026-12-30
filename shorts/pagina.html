@@ -4,5 +4,5 @@
 await document.fonts.load('900 20px Montserrat');
 const ep=new URLSearchParams(location.search).get('ep');
 const M=await import('./motor.js'),E=await import(`./${ep}/escena.js`),J=await(await fetch('/out/tiempos.json')).json();
-window.dur=J.dur;window.frame=t=>{const L=J.lines;let i=L.length-1;while(i&&L[i].t>t)i--;const l=L[i],lt=t-l.t;M.reset();const o=E.planos[i](lt,M.cl(lt/l.d),l);M.present();o?.();const c=l.caps.find(c=>t>=c.a&&t<c.b);if(c)M.caption(c.w,t-c.a);return M.jpg()};window.ready=1;
+window.dur=J.dur;window.frame=t=>{const L=J.lines;let i=L.length-1;while(i&&L[i].t>t)i--;const l=L[i],lt=t-l.t;M.reset();const k=M.cl(lt/l.d),o=E.planos[i](lt,k,l),f=E.destellos?.[i];M.present(i?lt:1,f!=null&&k>=f?.75*(1-M.ss(0,.2,lt-f*l.d)):0);o?.();const c=l.caps.find(c=>t>=c.a&&t<c.b);if(c)M.caption(c.w,t-c.a);return M.jpg()};window.ready=1;
 </script>

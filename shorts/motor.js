@@ -52,7 +52,7 @@ const pool=[];let pi=0;
 export const glow=(x,y,z,s,c,o=1,solid=false)=>{let p=pool[pi];if(!p){p=new T.Sprite(new T.SpriteMaterial({map:gT,blending:T.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));pool.push(p);scene.add(p)}pi++;p.visible=true;p.position.set(x,y,z);p.scale.setScalar(s);p.material.color.set(c);p.material.opacity=o;p.material.blending=solid?T.NormalBlending:T.AdditiveBlending};
 const bits=[];let bi=0;export const bit=(x,y,z,s,c,r=0)=>{let p=bits[bi];if(!p){p=new T.Mesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial());bits.push(p);scene.add(p)}bi++;p.visible=true;p.position.set(x,y,z);Array.isArray(s)?p.scale.set(...s):p.scale.setScalar(s);p.rotation.set(r,r*1.3,0);p.material.color.set(c)};
 export const spiral=(x,y,z,r,hh,t,c)=>{for(let i=0;i<46;i++){const k=i/46,a=k*15+t*9;glow(x+Math.cos(a)*r*(1-.3*k),y+k*hh,z+Math.sin(a)*r*(1-.3*k),.5*r,c,.8*(1-k*.4))}};
-export const speed=(cz,t,c='#fff')=>{for(let i=0;i<26;i++){const x=(h(i)-.5)*13,y=.4+h(i+30)*6;const z=cz+((h(i+60)*40+t*70)%40)-20;bit(x,y,z,[.035,.035,3+h(i)*3],c)}};
+export const speed=(cz,t,c='#fff')=>{for(let i=0;i<26;i++){const x=(h(i)-.5)*13,y=.4+h(i+30)*6;const z=cz+((h(i+60)*40+t*70)%40)-20;if(Math.abs(x)<3||z>cz+4)continue;bit(x,y,z,[.035,.035,3+h(i)*3],c)}};
 // caras
 const faces={};const face=(e,eye)=>faces[e+eye]??=canvas(256,256,g=>{
  const E=(x)=>{if(e=='feliz'){g.lineWidth=9;g.strokeStyle='#2a1c18';g.beginPath();g.arc(x,112,24,Math.PI*1.1,Math.PI*1.9);g.stroke();return}
@@ -102,5 +102,9 @@ export function caption(words,k){const L=[];let cur=[];const n=words.reduce((a,w
  const size=76;g.save();g.translate(W/2,1330);const s=.86+.14*ss(0,1,k*8);g.scale(s,s);g.font=`900 ${size}px Montserrat, sans-serif`;g.lineJoin='round';g.textAlign='left';
  L.forEach((l,i)=>{const tx=l.map(w=>w[1]?w[0].toUpperCase():w[0]);const sp=g.measureText(' ').width,ws=tx.map(x=>g.measureText(x).width),tot=ws.reduce((a,b)=>a+b,0)+sp*(l.length-1);const q=Math.min(1,960/tot);g.save();g.scale(q,q);
   for(const pass of[0,1]){let x=-tot/2;l.forEach((w,j)=>{const y=i*92;if(!pass){g.lineWidth=22;g.strokeStyle='#000';g.strokeText(tx[j],x,y)}else{g.fillStyle=w[1]?'#ffd42a':'#fff';g.fillText(tx[j],x,y)}x+=ws[j]+sp})}g.restore()});g.restore()}
-export function present(){ren.render(scene,cam);g.imageSmoothingQuality='high';g.drawImage(ren.domElement,0,0,W,H)}
+const mini=document.createElement('canvas');mini.width=68;mini.height=120;const mg=mini.getContext('2d');
+// zoom de golpe al cambiar de plano, color mas vivo, resplandor y vinyeta
+export function present(lt=1,flash=0){ren.render(scene,cam);const z=1+.07*(1-ss(0,.22,lt));g.imageSmoothingQuality='high';g.filter='saturate(1.22) contrast(1.07)';g.drawImage(ren.domElement,W/2*(1-z),H/2*(1-z),W*z,H*z);g.filter='none';
+ mg.filter='brightness(.75) contrast(1.9)';mg.drawImage(ren.domElement,0,0,68,120);g.globalCompositeOperation='lighter';g.globalAlpha=.2;g.drawImage(mini,0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over';
+ const v=g.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.68);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,20,.42)');g.fillStyle=v;g.fillRect(0,0,W,H);if(flash>0){g.fillStyle=`rgba(255,255,255,${flash})`;g.fillRect(0,0,W,H)}}
 export const jpg=()=>out.toDataURL('image/jpeg',.93).slice(23);
