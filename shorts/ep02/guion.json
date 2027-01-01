@@ -1,0 +1,16 @@
+{"voz":6,"vel":1.02,"ritmo":150,"musica":0.48,"lineas":[
+{"s":"*HUSS...* *HUSS...* *HUSS...*","dice":"¡Jus! ¡Jus! ¡Jus!","m":"R","fx":[["golpe",0],["pasos",0]]},
+{"s":"En este pueblo, cuando se apagan las luces, *nadie deja de correr.*","m":"R","fx":[["click",0.42],["pasos",0],["baja",0.42]]},
+{"s":"Porque si te paras... *él te encuentra.*","m":"T","fx":[["parada",0.3],["zumbido",0.5],["golpe",0.55]]},
+{"s":"Lo llaman *el Farolero.* No tiene cara. Solo *una luz.*","m":"T","fx":[["pisada",0.1],["pisada",0.45],["click",0.78],["zumbido",0.78]]},
+{"s":"Mi amigo Nico se paró a *atarse los cordones.*","m":"T","fx":[["latido",0.35],["latido",0.75]]},
+{"s":"A la mañana siguiente, había *una farola nueva* en mi calle.","m":"C","fx":[["click",0]]},
+{"s":"Llevaba... *su gorra.*","m":"X","fx":[["golpe",0.88],["zumbido",0.3]]},
+{"s":"Yo llevo *tres noches* corriendo.","m":"R","fx":[["golpe",0],["pasos",0]]},
+{"s":"Pero anoche, la farola *me habló.*","m":"T","fx":[["zumbido",0.3],["click",0.6]]},
+{"s":"«Leo... descansa *un poquito...*»","voz":8,"efecto":"monstruo","m":"X","fx":[["zumbido",0]]},
+{"s":"Así que conté las farolas. Ayer había *cuarenta.*","m":"R","fx":[["click",0.1],["click",0.3],["click",0.5],["click",0.7]]},
+{"s":"Hoy hay... *cuarenta y una.*","m":"X","fx":[["golpe",0.42]]},
+{"s":"Y la última... *está respirando.*","m":"X","fx":[["aliento",0.15],["latido",0.3],["latido",0.7]]},
+{"s":"","dur":0.95,"m":"X","fx":[["susto",0]]},
+{"s":"¡CORRE! Porque...","dice":"¡Corre! Porque...","m":"R","fx":[["pasos",0],["sube",0.2]]}]}

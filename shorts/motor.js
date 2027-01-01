@@ -13,7 +13,8 @@ ren.setSize(W*S,H*S);ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMa
 ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
 export const scene=new T.Scene();scene.fog=new T.Fog(0xbfdcff,60,190);
 export const cam=new T.PerspectiveCamera(50,W/H,.1,600);
-const hemi=new T.HemisphereLight(0xcfe6ff,0x6a8a55,1.7);scene.add(hemi);
+export const ajuste={};const hemi=new T.HemisphereLight(0xcfe6ff,0x6a8a55,1.7);scene.add(hemi);
+export const luz2=new T.PointLight(0xffc060,0,40,1.3);scene.add(luz2);
 const sun=new T.DirectionalLight(0xfff0d0,3);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
 scene.add(sun,sun.target);
 export const glowL=new T.PointLight(0xffffff,0,30,1.5);scene.add(glowL);
@@ -28,9 +29,11 @@ const skyT=canvas(1024,512,(g,w,hh)=>{const q=g.createLinearGradient(0,0,0,hh*.5
 const sky=new T.Mesh(new T.SphereGeometry(400,32,16),new T.MeshBasicMaterial({map:skyT,side:T.BackSide,fog:false,toneMapped:false}));scene.add(sky);
 const stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(Array.from({length:700},(_,i)=>{const a=h(i)*6.28,e=.05+h(i+999)*1.4;return[Math.cos(a)*Math.cos(e)*380,Math.sin(e)*380,Math.sin(a)*Math.cos(e)*380]}).flat(),3)),new T.PointsMaterial({color:0xffffff,size:2.2,sizeAttenuation:false,fog:false,transparent:true}));scene.add(stars);
 // k=0 dia, 1 noche; tinte opcional morado
-export function light(k,x=0,y=0,z=0){sun.intensity=mix(3,.5,k);sun.color.set(0xfff0d0).lerp(new T.Color(0x9a7bff),k);hemi.intensity=mix(1.7,.55,k);
+export function light(k,x=0,y=0,z=0){scene.fog.near=60;scene.fog.far=190;sun.intensity=mix(3,.5,k);sun.color.set(0xfff0d0).lerp(new T.Color(0x9a7bff),k);hemi.color.set(0xcfe6ff);hemi.groundColor.set(0x6a8a55);hemi.intensity=mix(1.7,.55,k);
  sky.material.color.set(0xffffff).lerp(new T.Color(0x150a38),k);scene.fog.color.set(0xbfdcff).lerp(new T.Color(0x140b30),k);stars.material.opacity=ss(.5,1,k);
  const R=22;Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,far:120});sun.shadow.camera.updateProjectionMatrix();sun.target.position.set(x,y,z);sun.position.set(x+18,y+34,z+20)}
+// noche de terror: luna azul, niebla cerca; v = visibilidad
+export function noche(x=0,z=0,v=1){light(1,x,0,z);sun.color.set(0x8fb4ff);sun.intensity=1.0*v;hemi.color.set(0x6f8fd8);hemi.groundColor.set(0x1b2238);hemi.intensity=.62*v;sky.material.color.set(0x0a1838);scene.fog.color.set(0x0b1428);scene.fog.near=12;scene.fog.far=75;sun.position.set(x-14,26,z+16)}
 // ciudad: calle a lo largo de z
 export const city=new T.Group();scene.add(city);
 const flat=(w,d,c,x,y,z)=>{const m=new T.Mesh(new T.PlaneGeometry(w,d),mat(c,{roughness:.95}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;return at(m,x,y,z,city)};
@@ -94,7 +97,7 @@ export function kid({skin=0xffd2ab,hair=0x4a2c1c,top=0x2fae5e,trim=0xffffff,leg=
     if(k=='tired'){b.rotation.x=.42;hd.rotation.x=.05+Math.sin(t*7)*.09;aL.rotation.x=aR.rotation.x=-.75;b.position.y=Math.sin(t*7)*.04}}
    return o}};chars.push(o);return o}
 export const prop=o=>{props.push(o);o.visible=false;scene.add(o);return o};
-export function reset(){for(const c of chars)c.g.visible=false;for(const p of props)p.visible=false;for(const p of pool)p.visible=false;for(const p of bits)p.visible=false;pi=bi=0;glowL.intensity=0;city.visible=true;cam.fov=50;cam.up.set(0,1,0)}
+export function reset(){for(const c of chars)c.g.visible=false;for(const p of props)p.visible=false;for(const p of pool)p.visible=false;for(const p of bits)p.visible=false;pi=bi=0;glowL.intensity=luz2.intensity=0;city.visible=true;cam.fov=50;cam.up.set(0,1,0)}
 export const look=(x,y,z,a,b,c,fov=50,shake=0,t=0)=>{cam.position.set(x+Math.sin(t*47)*shake,y+Math.sin(t*61)*shake,z);cam.fov=fov;cam.updateProjectionMatrix();cam.lookAt(a,b,c);sky.position.copy(cam.position);stars.position.copy(cam.position)};
 const out=document.createElement('canvas');out.width=W;out.height=H;export const g=out.getContext('2d');document.body.append(out);
 export function text(s,x,y,size,c='#fff'){g.font=`900 ${size}px Montserrat, "Arial Black", sans-serif`;g.textAlign='center';g.lineJoin='round';g.lineWidth=size*.26;g.strokeStyle='rgba(0,0,0,.9)';g.strokeText(s,x,y);g.fillStyle=c;g.fillText(s,x,y)}
@@ -104,7 +107,7 @@ export function caption(words,k){const L=[];let cur=[];const n=words.reduce((a,w
   for(const pass of[0,1]){let x=-tot/2;l.forEach((w,j)=>{const y=i*92;if(!pass){g.lineWidth=22;g.strokeStyle='#000';g.strokeText(tx[j],x,y)}else{g.fillStyle=w[1]?'#ffd42a':'#fff';g.fillText(tx[j],x,y)}x+=ws[j]+sp})}g.restore()});g.restore()}
 const mini=document.createElement('canvas');mini.width=68;mini.height=120;const mg=mini.getContext('2d');
 // zoom de golpe al cambiar de plano, color mas vivo, resplandor y vinyeta
-export function present(lt=1,flash=0){ren.render(scene,cam);const z=1+.07*(1-ss(0,.22,lt));g.imageSmoothingQuality='high';g.filter='saturate(1.22) contrast(1.07)';g.drawImage(ren.domElement,W/2*(1-z),H/2*(1-z),W*z,H*z);g.filter='none';
+export function present(lt=1,flash=0){ren.render(scene,cam);const z=1+.07*(1-ss(0,.22,lt));g.imageSmoothingQuality='high';g.filter=ajuste.filtro||'saturate(1.22) contrast(1.07)';g.drawImage(ren.domElement,W/2*(1-z),H/2*(1-z),W*z,H*z);g.filter='none';
  mg.filter='brightness(.75) contrast(1.9)';mg.drawImage(ren.domElement,0,0,68,120);g.globalCompositeOperation='lighter';g.globalAlpha=.2;g.drawImage(mini,0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over';
- const v=g.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.68);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,20,.42)');g.fillStyle=v;g.fillRect(0,0,W,H);if(flash>0){g.fillStyle=`rgba(255,255,255,${flash})`;g.fillRect(0,0,W,H)}}
+ const v=g.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.5,H*.68);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,`rgba(0,0,12,${ajuste.borde??.42})`);g.fillStyle=v;g.fillRect(0,0,W,H);if(flash>0){g.fillStyle=`rgba(255,255,255,${flash})`;g.fillRect(0,0,W,H)}}
 export const jpg=()=>out.toDataURL('image/jpeg',.93).slice(23);
